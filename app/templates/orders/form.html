@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ 'تعديل طلب' if action == 'edit' else 'إضافة طلب' }}{% endblock %}
+
+{% block content %}
+<h1>{{ 'تعديل طلب' if action == 'edit' else 'إضافة طلب' }}</h1>
+
+<form method="post">
+    <div class="mb-3">
+        <label for="customer_id" class="form-label">اسم العميل</label>
+        <select class="form-select" id="customer_id" name="customer_id" required>
+            <option value="">اختر العميل</option>
+            {% for customer in customers %}
+            <option value="{{ customer.id }}" {{ 'selected' if order and order.customer_id == customer.id else '' }}>{{ customer.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label for="price_request_id" class="form-label">رقم عرض السعر (اختياري)</label>
+        <select class="form-select" id="price_request_id" name="price_request_id">
+            <option value="">اختر عرض سعر</option>
+            {% for pr in price_requests %}
+            <option value="{{ pr.id }}" {{ 'selected' if order and order.price_request_id == pr.id else '' }}>{{ pr.code }} - {{ pr.product_name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label for="product_name" class="form-label">اسم المنتج النهائي</label>
+        <input type="text" class="form-control" id="product_name" name="product_name" value="{{ order.product_name if order else '' }}" required>
+    </div>
+    <div class="mb-3">
+        <label for="quantity" class="form-label">الكمية</label>
+        <input type="number" class="form-control" id="quantity" name="quantity" value="{{ order.quantity if order else '' }}" required>
+    </div>
+    <div class="mb-3">
+        <label for="price" class="form-label">السعر</label>
+        <input type="number" step="0.01" class="form-control" id="price" name="price" value="{{ order.price if order else '' }}" required>
+    </div>
+    <div class="mb-3">
+        <label for="details" class="form-label">التفاصيل</label>
+        <textarea class="form-control" id="details" name="details">{{ order.details if order else '' }}</textarea>
+    </div>
+    <div class="mb-3 form-check">
+        <input type="checkbox" class="form-check-input" id="vat_included" name="vat_included" {{ 'checked' if order and order.vat_included else '' }}>
+        <label class="form-check-label" for="vat_included">شامل ضريبة القيمة المضافة (14%)</label>
+    </div>
+    <button type="submit" class="btn btn-success">حفظ</button>
+    <a href="{{ url_for('orders.index') }}" class="btn btn-secondary">إلغاء</a>
+</form>
+{% endblock %}

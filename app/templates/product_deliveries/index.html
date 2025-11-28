@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}تسليم المنتجات{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>تسليم المنتجات</h1>
+    <a href="{{ url_for('product_deliveries.add') }}" class="btn btn-primary">إضافة إذن تسليم</a>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>رقم الإذن</th>
+                <th>اسم المنتج</th>
+                <th>الكمية</th>
+                <th>ملاحظات</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for delivery in deliveries %}
+            <tr>
+                <td>{{ delivery.code }}</td>
+                <td>{{ delivery.product_name }}</td>
+                <td>{{ delivery.quantity }}</td>
+                <td>{{ delivery.notes }}</td>
+                <td>
+                    <div class="btn-group" role="group">
+                        <a href="{{ url_for('product_deliveries.print_note', id=delivery.id) }}" class="btn btn-sm btn-info" target="_blank">طباعة بيان</a>
+                        <a href="{{ url_for('product_deliveries.edit', id=delivery.id) }}" class="btn btn-sm btn-warning">تعديل</a>
+                        <form action="{{ url_for('product_deliveries.delete', id=delivery.id) }}" method="post" style="display:inline;">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('هل أنت متأكد؟')">حذف</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

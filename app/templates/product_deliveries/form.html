@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ 'تعديل إذن تسليم' if action == 'edit' else 'إضافة إذن تسليم' }}{% endblock %}
+
+{% block content %}
+<h1>{{ 'تعديل إذن تسليم' if action == 'edit' else 'إضافة إذن تسليم' }}</h1>
+
+<form method="post">
+    <div class="mb-3">
+        <label for="product_name" class="form-label">اسم المنتج</label>
+        <input type="text" class="form-control" id="product_name" name="product_name" value="{{ delivery.product_name if delivery else '' }}" required>
+    </div>
+    <div class="mb-3">
+        <label for="quantity" class="form-label">الكمية</label>
+        <input type="number" class="form-control" id="quantity" name="quantity" value="{{ delivery.quantity if delivery else '' }}" required>
+    </div>
+    <div class="mb-3">
+        <label for="notes" class="form-label">ملاحظات</label>
+        <textarea class="form-control" id="notes" name="notes">{{ delivery.notes if delivery else '' }}</textarea>
+    </div>
+    <button type="submit" class="btn btn-success">حفظ</button>
+    <a href="{{ url_for('product_deliveries.index') }}" class="btn btn-secondary">إلغاء</a>
+</form>
+{% endblock %}

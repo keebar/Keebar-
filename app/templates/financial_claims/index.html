@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}المطالبات المالية{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>المطالبات المالية</h1>
+    <a href="{{ url_for('financial_claims.add') }}" class="btn btn-primary">إضافة مطالبة</a>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>رقم المطالبة</th>
+                <th>اسم العميل</th>
+                <th>رقم الطلب</th>
+                <th>رقم عرض السعر</th>
+                <th>المنتج</th>
+                <th>الكمية</th>
+                <th>السعر</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for claim in claims %}
+            <tr>
+                <td>{{ claim.code }}</td>
+                <td>{{ claim.customer.name }}</td>
+                <td>{{ claim.order_id if claim.order_id else '-' }}</td>
+                <td>{{ claim.price_request_id if claim.price_request_id else '-' }}</td>
+                <td>{{ claim.product_name }}</td>
+                <td>{{ claim.quantity }}</td>
+                <td>{{ claim.price }}</td>
+                <td>
+                    <div class="btn-group" role="group">
+                        <a href="{{ url_for('financial_claims.print_invoice', id=claim.id) }}" class="btn btn-sm btn-info" target="_blank">طباعة</a>
+                        <a href="{{ url_for('financial_claims.edit', id=claim.id) }}" class="btn btn-sm btn-warning">تعديل</a>
+                        <form action="{{ url_for('financial_claims.delete', id=claim.id) }}" method="post" style="display:inline;">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('هل أنت متأكد؟')">حذف</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

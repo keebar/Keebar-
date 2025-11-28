@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ 'تعديل دفعة' if action == 'edit' else 'إضافة دفعة' }}{% endblock %}
+
+{% block content %}
+<h1>{{ 'تعديل دفعة' if action == 'edit' else 'إضافة دفعة' }}</h1>
+
+<form method="post">
+    <div class="mb-3">
+        <label for="customer_id" class="form-label">اسم العميل</label>
+        <select class="form-select" id="customer_id" name="customer_id" required>
+            <option value="">اختر العميل</option>
+            {% for customer in customers %}
+            <option value="{{ customer.id }}" {{ 'selected' if payment and payment.customer_id == customer.id else '' }}>{{ customer.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label for="claim_id" class="form-label">رقم المطالبة (اختياري)</label>
+        <select class="form-select" id="claim_id" name="claim_id">
+            <option value="">اختر المطالبة</option>
+            {% for claim in claims %}
+            <option value="{{ claim.id }}" {{ 'selected' if payment and payment.claim_id == claim.id else '' }}>{{ claim.code }} - {{ claim.amount }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label for="amount" class="form-label">المبلغ</label>
+        <input type="number" step="0.01" class="form-control" id="amount" name="amount" value="{{ payment.amount if payment else '' }}" required>
+    </div>
+
+    <div class="mb-3">
+        <label for="payment_type" class="form-label">طريقة الدفع</label>
+        <select class="form-select" id="payment_type" name="payment_type">
+            <option value="Cash" {{ 'selected' if payment and payment.payment_type == 'Cash' else '' }}>نقدي</option>
+            <option value="Cheque" {{ 'selected' if payment and payment.payment_type == 'Cheque' else '' }}>شيك</option>
+            <option value="Bank Transfer" {{ 'selected' if payment and payment.payment_type == 'Bank Transfer' else '' }}>تحويل بنكي</option>
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label for="payment_type_number" class="form-label">رقم (شيك / تحويل)</label>
+        <input type="text" class="form-control" id="payment_type_number" name="payment_type_number" value="{{ payment.payment_type_number if payment else '' }}">
+    </div>
+
+    <div class="mb-3">
+        <label for="notes" class="form-label">ملاحظات</label>
+        <textarea class="form-control" id="notes" name="notes">{{ payment.notes if payment else '' }}</textarea>
+    </div>
+
+    <button type="submit" class="btn btn-success">حفظ</button>
+    <a href="{{ url_for('customer_payments.index') }}" class="btn btn-secondary">إلغاء</a>
+</form>
+{% endblock %}
