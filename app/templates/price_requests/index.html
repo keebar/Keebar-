@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}طلبات الأسعار{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>طلبات الأسعار</h1>
+    <a href="{{ url_for('price_requests.add') }}" class="btn btn-primary">إضافة طلب سعر</a>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>رقم الطلب</th>
+                <th>اسم العميل</th>
+                <th>المنتج</th>
+                <th>الكمية</th>
+                <th>السعر</th>
+                <th>شامل الضريبة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pr in price_requests %}
+            <tr>
+                <td>{{ pr.code }}</td>
+                <td>{{ pr.customer.name }}</td>
+                <td>{{ pr.product_name }}</td>
+                <td>{{ pr.quantity }}</td>
+                <td>{{ pr.price }}</td>
+                <td>{{ 'نعم' if pr.vat_included else 'لا' }}</td>
+                <td>
+                    <div class="btn-group" role="group">
+                        <a href="{{ url_for('price_requests.print_invoice', id=pr.id) }}" class="btn btn-sm btn-info" target="_blank">طباعة</a>
+                        <a href="{{ url_for('price_requests.edit', id=pr.id) }}" class="btn btn-sm btn-warning">تعديل</a>
+                        <form action="{{ url_for('price_requests.delete', id=pr.id) }}" method="post" style="display:inline;">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('هل أنت متأكد؟')">حذف</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
