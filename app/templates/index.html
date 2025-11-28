@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary mb-3">
+            <div class="card-header">Customers</div>
+            <div class="card-body">
+                <h5 class="card-title">0</h5>
+                <p class="card-text">Total Customers</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success mb-3">
+            <div class="card-header">Sales</div>
+            <div class="card-body">
+                <h5 class="card-title">EGP 0.00</h5>
+                <p class="card-text">Total Sales This Month</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning mb-3">
+            <div class="card-header">Inventory</div>
+            <div class="card-body">
+                <h5 class="card-title">0</h5>
+                <p class="card-text">Low Stock Items</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-danger mb-3">
+            <div class="card-header">Expenses</div>
+            <div class="card-body">
+                <h5 class="card-title">EGP 0.00</h5>
+                <p class="card-text">Total Expenses This Month</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
