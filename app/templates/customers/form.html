@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ 'تعديل عميل' if action == 'edit' else 'إضافة عميل' }}{% endblock %}
+
+{% block content %}
+<h1>{{ 'تعديل عميل' if action == 'edit' else 'إضافة عميل' }}</h1>
+
+<form method="post">
+    <div class="mb-3">
+        <label for="name" class="form-label">اسم العميل</label>
+        <input type="text" class="form-control" id="name" name="name" value="{{ customer.name if customer else '' }}" required>
+    </div>
+    <div class="mb-3">
+        <label for="responsible_person" class="form-label">اسم المسئول</label>
+        <input type="text" class="form-control" id="responsible_person" name="responsible_person" value="{{ customer.responsible_person if customer else '' }}">
+    </div>
+    <div class="mb-3">
+        <label for="phone" class="form-label">رقم التليفون</label>
+        <input type="text" class="form-control" id="phone" name="phone" value="{{ customer.phone if customer else '' }}">
+    </div>
+    <div class="mb-3">
+        <label for="address" class="form-label">العنوان</label>
+        <textarea class="form-control" id="address" name="address">{{ customer.address if customer else '' }}</textarea>
+    </div>
+    <div class="mb-3">
+        <label for="tax_card" class="form-label">رقم البطاقة الضريبية</label>
+        <input type="text" class="form-control" id="tax_card" name="tax_card" value="{{ customer.tax_card if customer else '' }}">
+    </div>
+    <div class="mb-3">
+        <label for="notes" class="form-label">ملاحظات</label>
+        <textarea class="form-control" id="notes" name="notes">{{ customer.notes if customer else '' }}</textarea>
+    </div>
+    <button type="submit" class="btn btn-success">حفظ</button>
+    <a href="{{ url_for('customers.index') }}" class="btn btn-secondary">إلغاء</a>
+</form>
+{% endblock %}
