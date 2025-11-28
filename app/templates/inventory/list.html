@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-actions">
+    <a href="{{ url_for('main.add_inventory_item') }}" class="btn btn-success"><i class="fas fa-plus"></i> Add Item</a>
+    <button class="btn btn-secondary" disabled><i class="fas fa-file-export"></i> Export</button>
+    <button class="btn btn-secondary" disabled><i class="fas fa-file-import"></i> Import</button>
+    <button class="btn btn-secondary" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Quantity</th>
+                    <th>Unit</th>
+                    <th>Cost Price</th>
+                    <th>Selling Price</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.item_type }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>{{ item.unit }}</td>
+                    <td>EGP {{ "%.2f"|format(item.cost_price) }}</td>
+                    <td>EGP {{ "%.2f"|format(item.selling_price) }}</td>
+                    <td>
+                        <a href="#" class="btn btn-sm btn-primary"><i class="fas fa-edit"></i> Edit</a>
+                        <a href="#" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i> Delete</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center">No inventory items found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
