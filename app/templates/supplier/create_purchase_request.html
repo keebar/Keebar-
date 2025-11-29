@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4" dir="rtl">
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h2 class="mb-0">{{ title }}</h2>
+        </div>
+        <div class="card-body">
+            <form id="purchase-request-form" action="{{ url_for('supplier.create_purchase_request') }}" method="POST">
+                {{ form.hidden_tag() }}
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="supplier_id" class="form-label">المورد (اختياري)</label>
+                        {{ form.supplier_id(class="form-select") }}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="required_date" class="form-label">تاريخ الطلب</label>
+                        {{ form.required_date(class="form-control", value=today) }}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="purpose" class="form-label">الغرض من الطلب</label>
+                    {{ form.purpose(class="form-control", rows="2") }}
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="vat_rate" class="form-label">نسبة ضريبة القيمة المضافة (%)</label>
+                        {%- if form.vat_rate is defined %}
+                            {{ form.vat_rate(class="form-control", value="14.0") }}
+                        {%- else %}
+                            <input type="number" id="vat_rate" class="form-control" value="14.0">
+                        {%- endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="vat_included" class="form-label">شامل الضريبة</label>
+                        {{ form.vat_included(class="form-select") }}
+                    </div>
+                </div>
+
+                <hr>
+
+                <h4 class="mb-3">الأصناف</h4>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered text-center">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 30%;">الوصف</th>
+                                <th style="width: 12%;">الكمية</th>
+                                <th style="width: 12%;">سعر الوحدة</th>
+                                <th style="width: 15%;">المجموع</th>
+                                <th style="width: 12%;">الضريبة</th>
+                                <th style="width: 15%;">الإجمالي</th>
+                                <th style="width: 4%;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="items-container">
+                            <!-- صفوف الأصناف ستضاف هنا بواسطة جافاسكريبت -->
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="4" class="text-end"><strong>المجموع الفرعي</strong></td>
+                                <td id="subtotal" class="fw-bold text-end">0.00</td>
+                                <td class="text-end">ج.م</td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" class="text-end"><strong>قيمة الضريبة</strong></td>
+                                <td id="vat-amount" class="fw-bold text-end">0.00</td>
+                                <td class="text-end">ج.م</td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" class="text-end"><strong>الإجمالي الكلي</strong></td>
+                                <td id="grand-total" class="fw-bold text-end">0.00</td>
+                                <td class="text-end">ج.م</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-start gap-2 mb-4">
+                    <button type="button" id="add-manual-item-btn" class="btn btn-success">
+                        <i class="fas fa-plus"></i> إضافة صنف يدوي
+                    </button>
+                    <button type="button" id="add-inventory-item-btn" class="btn btn-info text-white">
+                        <i class="fas fa-warehouse"></i> إضافة من المخزون
+                    </button>
+                </div>
+
+                <div class="mb-3">
+                    <label for="notes" class="form-label">ملاحظات</label>
+                    {{ form.notes(class="form-control", rows="3") }}
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <button type="button" id="print-btn" class="btn btn-info text-white">
+                        <i class="fas fa-print"></i> طباعة
+                    </button>
+                    <a href="{{ url_for('supplier.list_purchase_requests') }}" class="btn btn-secondary">إلغاء</a>
+                    <button type="submit" class="btn btn-primary">إنشاء طلب الشراء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal for adding item from inventory -->
+<div class="modal fade" id="inventory-item-modal" tabindex="-1" aria-labelledby="inventoryItemModalLabel" aria-hidden="true" dir="rtl">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="inventoryItemModalLabel">اختر صنف من المخزون</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="margin-left: 0; margin-right: auto;"></button>
+            </div>
+            <div class="modal-body">
+                <select id="inventory-item-select" class="form-select">
+                    <option value="">-- اختر الصنف --</option>
+                    {% for item in inventory_items %}
+                        <option value="{{ item.id }}" data-name="{{ item.name }}" data-price="{{ item.unit_price or 0 }}">
+                            {{ item.name }} ({{ item.item_code }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+                <button type="button" id="confirm-add-inventory-item" class="btn btn-primary">إضافة</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- قالب لصف الصنف -->
+<template id="item-row-template">
+    <tr>
+        <td>
+            <input type="text" name="items.description" class="form-control description" required placeholder="وصف الصنف">
+            <input type="hidden" name="items.inventory_item_id" class="inventory-item-id">
+        </td>
+        <td>
+            <input type="number" name="items.quantity" class="form-control quantity" min="0.01" step="0.01" required placeholder="1.00" title="الكمية يجب أن تكون أكبر من 0">
+        </td>
+        <td>
+            <input type="number" name="items.unit_price" class="form-control unit-price" min="0.00" step="0.01" required placeholder="0.00" title="سعر الوحدة" >
+        </td>
+        <td class="subtotal text-end">0.00</td>
+        <td class="vat text-end">0.00</td>
+        <td class="total text-end fw-bold">0.00</td>
+        <td class="text-center">
+            <button type="button" class="btn btn-danger btn-sm delete-item-btn" title="حذف">
+                <i class="fas fa-trash-alt"></i>
+            </button>
+        </td>
+    </tr>
+</template>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+console.log('Purchase request form script loaded');
+document.addEventListener('DOMContentLoaded', function () {
+    const itemsContainer = document.getElementById('items-container');
+    const itemRowTemplate = document.getElementById('item-row-template');
+    const subtotalElement = document.getElementById('subtotal');
+    const vatAmountElement = document.getElementById('vat-amount');
+    const grandTotalElement = document.getElementById('grand-total');
+    const vatRateInput = document.getElementById('vat_rate');
+    const vatIncludedSelect = document.getElementById('vat_included');
+
+    // Modal elements
+    const inventoryItemModalElement = document.getElementById('inventory-item-modal');
+    const inventoryItemModal = new bootstrap.Modal(inventoryItemModalElement);
+    const inventoryItemSelect = document.getElementById('inventory-item-select');
+
+    function updateTotals() {
+        let totalSubtotal = 0;
+
+        const vatRate = parseFloat(vatRateInput.value) || 0;
+        const vatIncluded = vatIncludedSelect.value === 'yes';
+
+        itemsContainer.querySelectorAll('tr').forEach(row => {
+            const quantityInput = row.querySelector('.quantity');
+            const unitPriceInput = row.querySelector('.unit-price');
+            const quantity = parseFloat(quantityInput.value) || 0;
+            const unitPrice = parseFloat(unitPriceInput.value) || 0;
+            const subtotal = quantity * unitPrice;
+
+            row.querySelector('.subtotal').textContent = subtotal.toFixed(2);
+            totalSubtotal += subtotal;
+
+            let itemVat = 0;
+            let itemTotal = 0;
+            if (vatIncluded) {
+                // VAT included: calculate VAT from subtotal (Subtotal contains VAT)
+                // Net = Total / (1 + Rate/100)
+                // VAT = Total - Net
+                itemVat = subtotal - (subtotal / (1 + vatRate / 100));
+                itemTotal = subtotal;
+            } else {
+                // VAT added
+                itemVat = subtotal * (vatRate / 100);
+                itemTotal = subtotal + itemVat;
+            }
+            row.querySelector('.vat').textContent = itemVat.toFixed(2);
+            row.querySelector('.total').textContent = itemTotal.toFixed(2);
+        });
+
+        let totalVatAmount = 0;
+        let grandTotal = 0;
+
+        if (vatIncluded) {
+            // VAT is included in the subtotal sum
+             totalVatAmount = totalSubtotal - (totalSubtotal / (1 + vatRate / 100));
+             grandTotal = totalSubtotal;
+        } else {
+            // VAT is added to the subtotal sum
+            totalVatAmount = totalSubtotal * (vatRate / 100);
+            grandTotal = totalSubtotal + totalVatAmount;
+        }
+
+        subtotalElement.textContent = totalSubtotal.toFixed(2);
+        vatAmountElement.textContent = totalVatAmount.toFixed(2);
+        grandTotalElement.textContent = grandTotal.toFixed(2);
+    }
+
+    function addItemRow(itemData = null) {
+        const templateContent = itemRowTemplate.content.cloneNode(true);
+        const newRow = templateContent.querySelector('tr');
+
+        const descriptionInput = newRow.querySelector('.description');
+        const quantityInput = newRow.querySelector('.quantity');
+        const unitPriceInput = newRow.querySelector('.unit-price');
+        const inventoryIdInput = newRow.querySelector('.inventory-item-id');
+
+        if (itemData) {
+            // Item from inventory
+            descriptionInput.value = itemData.name;
+            descriptionInput.readOnly = true; // Description is not editable
+            quantityInput.value = 1;
+            unitPriceInput.value = parseFloat(itemData.price).toFixed(2);
+            inventoryIdInput.value = itemData.id;
+            // Make unit price read-only for inventory items
+            unitPriceInput.readOnly = true;
+        } else {
+            // New manual item
+            descriptionInput.value = '';
+            quantityInput.value = 1;
+            unitPriceInput.value = '0.00';
+            inventoryIdInput.value = ''; // Empty for manual item
+            descriptionInput.readOnly = false;
+            unitPriceInput.readOnly = false;
+        }
+
+        itemsContainer.appendChild(newRow);
+        updateTotals();
+    }
+
+    // Event Delegation for item rows
+    itemsContainer.addEventListener('click', function (e) {
+        if (e.target.closest('.delete-item-btn')) {
+            e.target.closest('tr').remove();
+            updateTotals();
+        }
+    });
+
+    itemsContainer.addEventListener('input', function (e) {
+        if (e.target.classList.contains('quantity') || e.target.classList.contains('unit-price')) {
+            updateTotals();
+        }
+    });
+
+    // Update totals when VAT fields change
+    if(vatRateInput) vatRateInput.addEventListener('input', updateTotals);
+    if(vatIncludedSelect) vatIncludedSelect.addEventListener('change', updateTotals);
+
+    // Add manual item button
+    const manualBtn = document.getElementById('add-manual-item-btn');
+    if(manualBtn) {
+        manualBtn.addEventListener('click', function () {
+            addItemRow();
+        });
+    }
+
+    // Button to open add item from inventory modal
+    const invBtn = document.getElementById('add-inventory-item-btn');
+    if(invBtn) {
+        invBtn.addEventListener('click', function () {
+            inventoryItemSelect.value = ''; // Reset selection
+            inventoryItemModal.show();
+        });
+    }
+
+    // Confirm add from inventory button
+    const confirmBtn = document.getElementById('confirm-add-inventory-item');
+    if(confirmBtn) {
+        confirmBtn.addEventListener('click', function () {
+            const selectedOption = inventoryItemSelect.options[inventoryItemSelect.selectedIndex];
+            if (selectedOption && selectedOption.value) {
+                const itemData = {
+                    id: selectedOption.value,
+                    name: selectedOption.dataset.name,
+                    price: selectedOption.dataset.price
+                };
+                addItemRow(itemData);
+                inventoryItemModal.hide();
+            }
+        });
+    }
+
+    // Print button
+    const printBtn = document.getElementById('print-btn');
+    if(printBtn) {
+        printBtn.addEventListener('click', function () {
+            window.print();
+        });
+    }
+
+    // Add an empty row on load if container is empty
+    if(itemsContainer.children.length === 0) {
+        addItemRow();
+    }
+});
+</script>
+{% endblock %}
