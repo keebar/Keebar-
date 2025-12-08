@@ -208,9 +208,13 @@ $(document).ready(function() {
             var discount = parseFloat(row.find('.discount').val()) || 0;
             var vatRate = parseFloat(row.find('.vat-rate').val()) || 0;
 
-            var subtotal = (quantity * unitPrice) - discount;
-            var vatAmount = subtotal * (vatRate / 100);
-            var totalWithVat = subtotal + vatAmount;
+            // Calculate Subtotal: (Quantity * Price)
+            var subtotal = (quantity * unitPrice);
+            var totalAfterDiscount = subtotal - discount;
+
+            // Calculate VAT amount and add to total
+            var vatAmount = totalAfterDiscount * (vatRate / 100);
+            var totalWithVat = totalAfterDiscount + vatAmount;
 
             row.find('.subtotal').text(numberFormatter.format(totalWithVat));
             itemsGrandTotal += totalWithVat;
@@ -256,7 +260,7 @@ $(document).ready(function() {
     $('#add-item-btn').on('click', function() {
         var inventoryOptions = '<option value="" selected>اختر صنفاً...</option>';
         inventoryItems.forEach(function(item) {
-            inventoryOptions += `<option value="${item.id}" data-price="${item.unit_price}">${item.name} (${item.item_code})</option>`;
+            inventoryOptions += `<option value="${item.id}" data-price="${item.unit_cost}">${item.name} (${item.item_code})</option>`;
         });
 
         var newRow = `
