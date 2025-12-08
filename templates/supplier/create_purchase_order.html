@@ -1,0 +1,531 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Create Purchase Order') }}{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.rtl.min.css" />
+<style>
+.currency-format::before { content: 'EGP '; }
+.subtotal { font-weight: bold; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        <i class="fas fa-plus-circle"></i> {{ _('Create New Purchase Order') }}
+                    </h3>
+                </div>
+                <form method="POST" id="purchaseOrderForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <div class="card-body">
+                        <!-- Supplier and Date Section -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="supplier_id">{{ _('Supplier') }} <span class="text-danger">*</span></label>
+                                    <select class="form-control select2" id="supplier_id" name="supplier_id" required>
+                                        <option value="">{{ _('Select Supplier') }}...</option>
+                                        {% for supplier in suppliers %}
+                                        <option value="{{ supplier.id }}">{{ supplier.name }} ({{ supplier.supplier_code }})</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="date">{{ _('Order Date') }} <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="date" name="date" value="{{ today }}" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Additional Fields -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="supplier_reference">{{ _('Supplier Reference Number') }}</label>
+                                    <input type="text" class="form-control" id="supplier_reference" name="supplier_reference" placeholder="{{ _('Enter supplier reference number') }}">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="payment_terms">{{ _('Payment Terms') }}</label>
+                                    <textarea class="form-control" id="payment_terms" name="payment_terms" rows="2" placeholder="{{ _('Enter payment terms...') }}"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Shipping and Additional Fees -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="shipping_cost">{{ _('Shipping Cost') }}</label>
+                                    <input type="number" class="form-control currency-format" id="shipping_cost" name="shipping_cost" step="0.01" min="0" value="0.00">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="additional_fees">{{ _('Additional Fees') }}</label>
+                                    <input type="number" class="form-control currency-format" id="additional_fees" name="additional_fees" step="0.01" min="0" value="0.00">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="form-group">
+                            <label for="notes">{{ _('Notes') }}</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="3" placeholder="{{ _('Enter any additional notes...') }}"></textarea>
+                        </div>
+
+                        <!-- Attachments -->
+                        <div class="card mt-4">
+                            <div class="card-header bg-light">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-paperclip"></i> {{ _('Attachments') }}
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="attachments-container">
+                                    <!-- Attachments will be added here -->
+                                </div>
+                                <button type="button" class="btn btn-sm btn-info" id="addAttachmentBtn">
+                                    <i class="fas fa-plus"></i> {{ _('Add Attachment') }}
+                                </button>
+                                <small class="form-text text-muted">{{ _('Supported formats: PDF, Images (PNG, JPG, GIF), Documents (DOC, DOCX)') }}</small>
+                            </div>
+                        </div>
+
+                        <!-- Items Section -->
+                        <div class="card mt-4">
+                            <div class="card-header bg-light">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-list"></i> {{ _('Order Items') }}
+                                </h5>
+                                <div class="btn-group">
+                                    <button type="button" class="btn btn-sm btn-success" id="addItemBtn">
+                                        <i class="fas fa-plus"></i> {{ _('Add Item') }}
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-info" id="addFromInventoryBtn">
+                                        <i class="fas fa-boxes"></i> {{ _('From Warehouse') }}
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-bordered" id="itemsTable">
+                                        <thead class="thead-light">
+                                            <tr>
+                                                <th width="5%">{{ _('Item Code') }}</th>
+                                                <th width="20%">{{ _('Description') }}</th>
+                                                <th width="6%">{{ _('Quantity') }}</th>
+                                                <th width="6%">{{ _('Unit') }}</th>
+                                                <th width="8%">{{ _('Price') }}</th>
+                                                <th width="6%">{{ _('Discount') }}</th>
+                                                <th width="6%">{{ _('VAT Rate (%%)') }}</th>
+                                                <th width="8%">{{ _('Cost Center') }}</th>
+                                                <th width="8%">{{ _('GL Account') }}</th>
+                                                <th width="10%">{{ _('Total') }}</th>
+                                                <th width="6%">{{ _('Actions') }}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="itemsContainer">
+                                            <!-- Items will be added here dynamically -->
+                                        </tbody>
+                                        <tfoot>
+                                            <tr class="table-secondary">
+                                                <th colspan="7" class="text-right">{{ _('Items Subtotal') }}:</th>
+                                                <th id="items-total" class="currency-format">0.00</th>
+                                                <th></th>
+                                            </tr>
+                                            <tr class="table-info">
+                                                <th colspan="7" class="text-right">{{ _('Shipping + Additional Fees') }}:</th>
+                                                <th id="fees-total" class="currency-format">0.00</th>
+                                                <th></th>
+                                            </tr>
+                                            <tr class="table-primary">
+                                                <th colspan="7" class="text-right font-weight-bold">{{ _('Grand Total') }}:</th>
+                                                <th id="grand-total" class="currency-format font-weight-bold">0.00</th>
+                                                <th></th>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <button type="button" class="btn btn-info btn-lg me-2" id="printBtn">
+                            <i class="fas fa-print"></i> {{ _('Print') }}
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+                            <i class="fas fa-save"></i> {{ _('Create Purchase Order') }}
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-lg" id="saveDraftBtn">
+                            <i class="fas fa-draft"></i> {{ _('Save as Draft') }}
+                        </button>
+                        <a href="{{ url_for('supplier.list_purchase_orders') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> {{ _('Cancel') }}
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Modal -->
+<div class="modal fade" id="loadingModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-sm" role="document">
+        <div class="modal-content">
+            <div class="modal-body text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="sr-only">{{ _('Loading...') }}</span>
+                </div>
+                <p class="mt-2">{{ _('Creating Purchase Order...') }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+$(document).ready(function() {
+    let itemCount = 0;
+
+    // Initialize Select2 for supplier
+    $('#supplier_id').select2({
+        theme: 'bootstrap-5',
+        placeholder: '{{ _("Select Supplier...") }}',
+        allowClear: true,
+        width: '100%',
+        dir: 'rtl',
+        language: 'ar'
+    });
+
+    // Initialize Select2 for inventory items
+    function initInventorySelect() {
+        $('.inventory-select').select2({
+            theme: 'bootstrap-5',
+            placeholder: '{{ _("Select item from warehouse...") }}',
+            allowClear: true,
+            width: '100%',
+            dir: 'rtl',
+            language: 'ar',
+            ajax: {
+                url: '{{ url_for("inventory.api_inventory_items") }}',
+                dataType: 'json',
+                delay: 250,
+                data: function (params) {
+                    return {
+                        q: params.term,
+                        page: params.page
+                    };
+                },
+                processResults: function (data, params) {
+                    params.page = params.page || 1;
+                    return {
+                        results: data.results,
+                        pagination: {
+                            more: data.pagination && data.pagination.more
+                        }
+                    };
+                },
+                cache: true
+            },
+            minimumInputLength: 1
+        }).on('select2:select', function (e) {
+            const data = e.params.data;
+            const row = $(this).closest('tr');
+            // set hidden inventory id and description; set unit/price from inventory data
+            row.find('.inventory-id').val(data.id || '');
+            // This works for both textarea and hidden input with class .item-description
+            row.find('.item-description').val(data.name || '');
+            row.find('.item-unit').val(data.unit || 'pcs');
+            row.find('.item-code').val(data.item_code || '');
+            if (data.unit_price !== undefined && data.unit_price !== null) {
+                row.find('.unit-price').val(data.unit_price);
+                row.find('.unit-price').prop('readonly', true);
+            } else {
+                row.find('.unit-price').prop('readonly', true);
+            }
+            calculateRowTotal(row);
+            calculateTotals();
+        });
+    }
+
+    $('#addItemBtn').on('click', function(e) {
+        e.preventDefault();
+        addItemRow();
+    });
+
+    $('#addFromInventoryBtn').on('click', function(e) {
+        e.preventDefault();
+        addItemRow(true);
+    });
+
+    function addItemRow(fromInventory = false) {
+        itemCount++;
+        const idx = itemCount - 1;
+        const hiddenInventory = `<input type="hidden" class="inventory-id" name="items-${idx}-inventory_item_id" value="">`;
+        const itemHtml = `
+            <tr class="item-row" data-item-id="${itemCount}">
+                <td>
+                    <input type="text" class="form-control item-code" name="items-${idx}-item_code" readonly>
+                    ${hiddenInventory}
+                </td>
+                <td>
+                    ${fromInventory ?
+                        `<select class="form-control inventory-select" data-row-idx="${idx}">
+                            <option value="">{{ _('Select from warehouse...') }}</option>
+                          </select>
+                          <input type="hidden" class="item-description" name="items-${idx}-description">` :
+                        `<textarea class="form-control item-description" name="items-${idx}-description" rows="2" placeholder="{{ _('Item description') }}" required></textarea>`
+                    }
+                </td>
+                <td>
+                    <input type="number" class="form-control quantity" name="items-${idx}-quantity" step="0.01" min="0.01" placeholder="0.00" required>
+                </td>
+                <td>
+                    <input type="text" class="form-control item-unit" name="items-${idx}-unit" placeholder="{{ _('Unit') }}" value="pcs">
+                </td>
+                <td>
+                    <input type="number" class="form-control unit-price" name="items-${idx}-unit_price" step="0.01" min="0" placeholder="0.00">
+                </td>
+                <td>
+                    <input type="number" class="form-control discount" name="items-${idx}-discount" step="0.01" min="0" placeholder="0.00" value="0.00">
+                </td>
+                <td>
+                    <input type="number" class="form-control vat-rate" name="items-${idx}-vat_rate" step="0.01" min="0" max="100" placeholder="0.00" value="0.00">
+                </td>
+                <td>
+                    <input type="text" class="form-control cost-center" name="items-${idx}-cost_center" placeholder="{{ _('Cost Center') }}">
+                </td>
+                <td>
+                    <input type="text" class="form-control gl-account" name="items-${idx}-gl_account" placeholder="{{ _('GL Account') }}">
+                </td>
+                <td>
+                    <span class="subtotal currency-format">0.00</span>
+                </td>
+                <td>
+                    <button type="button" class="btn btn-danger btn-sm remove-item" title="{{ _('Remove item') }}">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+        $('#itemsContainer').append(itemHtml);
+
+        if (fromInventory) {
+            initInventorySelect();
+        }
+
+        reindexRows();
+        calculateTotals();
+    }
+
+    function reindexRows() {
+        $('#itemsContainer tr.item-row').each(function(index) {
+            const row = $(this);
+            // Update names of all inputs in this row
+            row.find('input, select, textarea').each(function() {
+                const name = $(this).attr('name');
+                if (name) {
+                    // Replace the index number between items- and -field
+                    // e.g. items-5-quantity -> items-0-quantity
+                    const newName = name.replace(/items-\d+-/, `items-${index}-`);
+                    $(this).attr('name', newName);
+                }
+            });
+
+            // Update data-row-idx if present
+            row.find('.inventory-select').attr('data-row-idx', index);
+        });
+    }
+
+    $(document).on('click', '.remove-item', function() {
+        if (confirm('{{ _("Are you sure you want to remove this item?") }}')) {
+            $(this).closest('.item-row').remove();
+            reindexRows();
+            calculateTotals();
+        }
+    });
+
+    // Calculate totals when inputs change
+    $(document).on('input', '.quantity, .unit-price, .discount, .vat-rate', function() {
+        calculateRowTotal($(this).closest('.item-row'));
+        calculateTotals();
+    });
+
+    $('#shipping_cost, #additional_fees').on('input', function() {
+        calculateTotals();
+    });
+
+    function calculateRowTotal(row) {
+        const quantity = parseFloat(row.find('.quantity').val()) || 0;
+        const unitPrice = parseFloat(row.find('.unit-price').val()) || 0;
+        const discount = parseFloat(row.find('.discount').val()) || 0;
+        const vatRate = parseFloat(row.find('.vat-rate').val()) || 0;
+
+        const subtotal = (quantity * unitPrice) - discount;
+        const vatAmount = subtotal * (vatRate / 100);
+        const total = subtotal + vatAmount;
+
+        row.find('.subtotal').text(formatCurrency(total));
+    }
+
+    function calculateTotals() {
+        let itemsTotal = 0;
+        $('.item-row').each(function() {
+            const subtotal = parseFloat($(this).find('.subtotal').text().replace(/[^\d.-]/g, '')) || 0;
+            itemsTotal += subtotal;
+        });
+
+        const shippingCost = parseFloat($('#shipping_cost').val()) || 0;
+        const additionalFees = parseFloat($('#additional_fees').val()) || 0;
+        const feesTotal = shippingCost + additionalFees;
+        const grandTotal = itemsTotal + feesTotal;
+
+        $('#items-total').text(formatCurrency(itemsTotal));
+        $('#fees-total').text(formatCurrency(feesTotal));
+        $('#grand-total').text(formatCurrency(grandTotal));
+    }
+
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('ar-EG', {
+            style: 'decimal',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(amount);
+    }
+
+    // Form validation
+    function validateForm() {
+        let isValid = true;
+        let errors = [];
+
+        // Check supplier
+        if (!$('#supplier_id').val()) {
+            isValid = false;
+            errors.push('{{ _("Please select a supplier") }}');
+        }
+
+        // Check date
+        if (!$('#date').val()) {
+            isValid = false;
+            errors.push('{{ _("Please select an order date") }}');
+        }
+
+        // Check items
+        if ($('.item-row').length === 0) {
+            isValid = false;
+            errors.push('{{ _("Please add at least one item") }}');
+        }
+
+        $('.item-row').each(function(index) {
+            const row = $(this);
+            // Now that we have the hidden input for inventory items, .item-description exists for both cases
+            const description = (row.find('.item-description').val() || row.find('.inventory-id').val() || '').toString().trim();
+            const quantity = parseFloat(row.find('.quantity').val()) || 0;
+            const unitPrice = parseFloat(row.find('.unit-price').val()) || 0;
+
+            if (!description) {
+                isValid = false;
+                errors.push(`{{ _("Item") }} ${index + 1}: {{ _("Please enter item description") }}`);
+            }
+
+            if (quantity <= 0) {
+                isValid = false;
+                errors.push(`{{ _("Item") }} ${index + 1}: {{ _("Quantity must be greater than zero") }}`);
+            }
+
+            if (unitPrice < 0) {
+                isValid = false;
+                errors.push(`{{ _("Item") }} ${index + 1}: {{ _("Unit price must be zero or greater") }}`);
+            }
+        });
+
+        if (!isValid) {
+            // Show errors
+            let errorHtml = '<ul class="mb-0">';
+            errors.forEach(error => {
+                errorHtml += `<li>${error}</li>`;
+            });
+            errorHtml += '</ul>';
+
+            if (typeof showAlert === 'function') {
+                showAlert('{{ _("Please correct the following errors:") }}', errorHtml, 'danger');
+            } else {
+                alert('{{ _("Please correct the errors:") }}\n' + errors.join('\n'));
+            }
+        }
+
+        $('#submitBtn').prop('disabled', !isValid);
+        return isValid;
+    }
+
+    // Validate on form changes
+    $('#supplier_id, #date').on('change', validateForm);
+    $(document).on('input change', '.item-row input, .item-row select', validateForm);
+
+    // Form submission
+    $('#purchaseOrderForm').on('submit', function(e) {
+        if (!validateForm()) {
+            e.preventDefault();
+            return false;
+        }
+
+        $('#loadingModal').modal('show');
+    });
+
+    // Print button
+    $('#printBtn').on('click', function() {
+        window.print();
+    });
+
+    // Save as draft
+    $('#saveDraftBtn').on('click', function() {
+        // For now, just show an alert. In a real implementation, you'd save as draft status
+        alert('{{ _("Save as draft feature will be available soon") }}');
+    });
+
+    // Add first item row by default
+    addItemRow();
+
+    // Attachment handling
+    let attachmentCount = 0;
+
+    $('#addAttachmentBtn').on('click', function() {
+        attachmentCount++;
+        const attachmentHtml = `
+            <div class="attachment-row mb-2" data-attachment-id="${attachmentCount}">
+                <div class="input-group">
+                    <input type="file" class="form-control" name="attachments" accept=".pdf,.png,.jpg,.jpeg,.gif,.doc,.docx" required>
+                    <div class="input-group-append">
+                        <button type="button" class="btn btn-danger remove-attachment" title="{{ _('Remove attachment') }}">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        $('#attachments-container').append(attachmentHtml);
+    });
+
+    $(document).on('click', '.remove-attachment', function() {
+        $(this).closest('.attachment-row').remove();
+    });
+
+    // Initial validation
+    validateForm();
+});
+</script>
+{% endblock %}
