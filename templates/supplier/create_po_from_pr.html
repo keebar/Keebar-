@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+
+{% block title %}إنشاء أمر شراء من طلب شراء{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">إنشاء أمر شراء من طلب الشراء رقم {{ purchase_request.pr_number }}</h3>
+                </div>
+                <form method="POST" id="po-form" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="supplier_id">المورد</label>
+                                    <select class="form-control" id="supplier_id" name="supplier_id" required disabled>
+                                        <option value="{{ purchase_request.supplier_id }}" selected>
+                                            {{ purchase_request.supplier.name if purchase_request.supplier else 'غير متوفر' }}
+                                        </option>
+                                    </select>
+                                    <input type="hidden" name="supplier_id" value="{{ purchase_request.supplier_id }}">
+                                    {% if purchase_request.supplier %}
+                                    <div class="mt-2">
+                                        <small class="text-muted">أداء المورد:</small>
+                                        <div class="row">
+                                            <div class="col-3">
+                                                <span class="badge bg-{{ 'success' if purchase_request.supplier.on_time_delivery_rate >= 80 else 'warning' if purchase_request.supplier.on_time_delivery_rate >= 60 else 'danger' }}">
+                                                    في الوقت: {{ purchase_request.supplier.on_time_delivery_rate }}%
+                                                </span>
+                                            </div>
+                                            <div class="col-3">
+                                                <span class="badge bg-{{ 'success' if purchase_request.supplier.price_adherence_score >= 80 else 'warning' if purchase_request.supplier.price_adherence_score >= 60 else 'danger' }}">
+                                                    السعر: {{ purchase_request.supplier.price_adherence_score }}%
+                                                </span>
+                                            </div>
+                                            <div class="col-3">
+                                                <span class="badge bg-{{ 'success' if purchase_request.supplier.quality_score >= 80 else 'warning' if purchase_request.supplier.quality_score >= 60 else 'danger' }}">
+                                                    الجودة: {{ purchase_request.supplier.quality_score }}%
+                                                </span>
+                                            </div>
+                                            <div class="col-3">
+                                                <span class="badge bg-info">
+                                                    الإجمالي: {{ purchase_request.supplier.overall_performance_score }}%
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">إجمالي الطلبات: {{ purchase_request.supplier.total_orders }} | تم التسليم: {{ purchase_request.supplier.total_delivered }}</small>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="date">تاريخ الطلب</label>
+                                    <input type="text" class="form-control datepicker" id="date" name="date" required
+                                           value="{{ purchase_request.required_date.strftime('%Y-%m-%d') }}">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="notes">ملاحظات</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="3">{{ purchase_request.notes or '' }}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="payment_terms">شروط الدفع</label>
+                            <textarea class="form-control" id="payment_terms" name="payment_terms" rows="3" placeholder="أدخل شروط الدفع..."></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="attachments">المرفقات</label>
+                            <input type="file" class="form-control" id="attachments" name="attachments" multiple accept=".pdf,.png,.jpg,.jpeg,.gif,.doc,.docx">
+                            <small class="form-text text-muted">الصيغ المدعومة: PDF, Images (PNG, JPG, GIF), Documents (DOC, DOCX)</small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="supplier_reference">رقم مرجع المورد</label>
+                            <input type="text" class="form-control" id="supplier_reference" name="supplier_reference" placeholder="أدخل رقم المرجع للمورد">
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="shipping_cost">تكلفة الشحن</label>
+                                    <input type="number" class="form-control" id="shipping_cost" name="shipping_cost" step="0.01" min="0" value="0.00">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="additional_fees">رسوم إضافية</label>
+                                    <input type="number" class="form-control" id="additional_fees" name="additional_fees" step="0.01" min="0" value="0.00">
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr>
+                        <h4>الأصناف من طلب الشراء</h4>
+                        {% if purchase_request.items %}
+                        <div class="table-responsive">
+                            <table class="table table-bordered" id="items-table">
+                                <thead>
+                                    <tr>
+                                        <th>المادة الخام</th>
+                                        <th>الوصف</th>
+                                        <th>الكمية</th>
+                                        <th>سعر الوحدة</th>
+                                        <th>الخصم</th>
+                                        <th>ضريبة القيمة المضافة (%)</th>
+                                        <th>مركز التكلفة</th>
+                                        <th>حساب الأستاذ العام</th>
+                                        <th>الإجمالي الفرعي</th>
+                                        <th>إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in purchase_request.items %}
+                                    <tr class="item-row">
+                                        <td>
+                                            {{ item.inventory_item.name if item.inventory_item else 'غير متوفر' }} ({{ item.inventory_item.item_code if item.inventory_item else 'N/A' }})
+                                            <input type="hidden" class="inventory-id" name="items-{{ loop.index0 }}-inventory_item_id" value="{{ item.inventory_item.id if item.inventory_item else '' }}">
+                                        </td>
+                                        <td>
+                                            <textarea name="items-{{ loop.index0 }}-description" class="form-control" rows="2">{{ item.description }}</textarea>
+                                        </td>
+                                        <td>
+                                            <input type="number" name="items-{{ loop.index0 }}-quantity" class="form-control quantity" step="0.01" value="{{ item.quantity }}" min="0" max="{{ item.quantity }}">
+                                        </td>
+                                        <td>
+                                            <input type="number" name="items-{{ loop.index0 }}-unit_price" class="form-control unit-price" step="0.01" value="{{ item.unit_price or '0.00' }}" min="0" {% if item.inventory_item %}readonly{% endif %}>
+                                        </td>
+                                        <td>
+                                            <input type="number" name="items-{{ loop.index0 }}-discount" class="form-control discount" step="0.01" value="0.00" placeholder="قيمة الخصم" min="0">
+                                        </td>
+                                        <td>
+                                            <input type="number" name="items-{{ loop.index0 }}-vat_rate" class="form-control vat-rate" step="0.01" value="0.00" placeholder="%" min="0">
+                                        </td>
+                                        <td>
+                                            <input type="text" name="items-{{ loop.index0 }}-cost_center" class="form-control cost-center" placeholder="مركز التكلفة">
+                                        </td>
+                                        <td>
+                                            <input type="text" name="items-{{ loop.index0 }}-gl_account" class="form-control gl-account" placeholder="حساب الأستاذ العام">
+                                        </td>
+                                        <td class="subtotal">
+                                            {{ (item.quantity * (item.unit_price or 0)) | currency }}
+                                        </td>
+                                        <td>
+                                            <button type="button" class="btn btn-danger btn-sm remove-item">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="10"><button type="button" class="btn btn-success btn-sm" id="add-item-btn"><i class="fas fa-plus"></i> إضافة صنف</button></td>
+                                    </tr>
+                                    <tr>
+                                        <th colspan="8" class="text-end">الإجمالي الكلي</th>
+                                        <th id="grand-total"></th>
+                                        <th></th>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-warning">
+                            <strong>تحذير:</strong> لا توجد أصناف في طلب الشراء هذا. لا يمكن إنشاء أمر شراء بدون أصناف.
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="card-footer">
+                        <button type="submit" class="btn btn-primary" id="submit-btn">إنشاء أمر الشراء</button>
+                        <a href="{{ url_for('supplier.view_purchase_request', pr_id=purchase_request.id) }}" class="btn btn-secondary">إلغاء</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// @ts-nocheck
+// Embed JSON directly; default to empty list if `inventory_items` is undefined
+var inventoryItems = {{ inventory_items | default([]) | tojson }};
+$(document).ready(function() {
+    // Cache frequently used selectors
+    var $itemsTable = $('#items-table');
+    var $grandTotal = $('#grand-total');
+    var $shippingCost = $('#shipping_cost');
+    var $additionalFees = $('#additional_fees');
+    var $submitBtn = $('#submit-btn');
+    var $dateInput = $('#date');
+    var itemIndex = parseInt('{{ purchase_request.items|length }}');
+
+    // Use browser's locale for number formatting
+    var numberFormatter = new Intl.NumberFormat(navigator.language, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+
+    function calculateTotals() {
+        var itemsGrandTotal = 0;
+        $itemsTable.find('tbody tr').each(function() {
+            var row = $(this);
+            var quantity = parseFloat(row.find('.quantity').val()) || 0;
+            var unitPrice = parseFloat(row.find('.unit-price').val()) || 0;
+            var discount = parseFloat(row.find('.discount').val()) || 0;
+            var vatRate = parseFloat(row.find('.vat-rate').val()) || 0;
+
+            // Calculate Subtotal: (Quantity * Price)
+            var subtotal = (quantity * unitPrice);
+            var totalAfterDiscount = subtotal - discount;
+
+            // Calculate VAT amount and add to total
+            var vatAmount = totalAfterDiscount * (vatRate / 100);
+            var totalWithVat = totalAfterDiscount + vatAmount;
+
+            row.find('.subtotal').text(numberFormatter.format(totalWithVat));
+            itemsGrandTotal += totalWithVat;
+        });
+
+        var shipping = parseFloat($shippingCost.val()) || 0;
+        var fees = parseFloat($additionalFees.val()) || 0;
+        var finalGrandTotal = itemsGrandTotal + shipping + fees;
+
+        $grandTotal.text(numberFormatter.format(finalGrandTotal));
+        validateForm(); // Validate after every total calculation
+    }
+
+    $itemsTable.on('click', '.remove-item', function() {
+        if (confirm('هل أنت متأكد من حذف هذا الصنف؟')) {
+            $(this).closest('tr').remove();
+            calculateTotals();
+        }
+    });
+
+    function validateForm() {
+        var isValid = true;
+        if (!$dateInput.val()) {
+            isValid = false;
+        }
+
+        var hasItems = $itemsTable.find('tbody tr').length > 0;
+        if (!hasItems) {
+            isValid = false;
+        }
+
+        $itemsTable.find('tbody tr').each(function() {
+            var quantity = parseFloat($(this).find('.quantity').val()) || 0;
+            var unitPrice = parseFloat($(this).find('.unit-price').val()) || 0;
+            if (quantity <= 0 || unitPrice < 0) {
+                isValid = false;
+            }
+        });
+
+        $submitBtn.prop('disabled', !isValid);
+    }
+
+    $('#add-item-btn').on('click', function() {
+        var inventoryOptions = '<option value="" selected>اختر صنفاً...</option>';
+        inventoryItems.forEach(function(item) {
+            inventoryOptions += `<option value="${item.id}" data-price="${item.unit_cost}">${item.name} (${item.item_code})</option>`;
+        });
+
+        var newRow = `
+            <tr class="item-row">
+                <td>
+                    <select class="form-control inventory-select" name="items-${itemIndex}-inventory_item_id">${inventoryOptions}</select>
+                </td>
+                <td>
+                    <textarea name="items-${itemIndex}-description" class="form-control description" rows="2"></textarea>
+                </td>
+                <td>
+                    <input type="number" name="items-${itemIndex}-quantity" class="form-control quantity" step="0.01" value="1" min="0">
+                </td>
+                <td>
+                    <input type="number" name="items-${itemIndex}-unit_price" class="form-control unit-price" step="0.01" value="0.00" min="0">
+                </td>
+                <td>
+                    <input type="number" name="items-${itemIndex}-discount" class="form-control discount" step="0.01" value="0.00" placeholder="قيمة الخصم" min="0">
+                </td>
+                <td>
+                    <input type="number" name="items-${itemIndex}-vat_rate" class="form-control vat-rate" step="0.01" value="0.00" placeholder="%" min="0">
+                </td>
+                <td>
+                    <input type="text" name="items-${itemIndex}-cost_center" class="form-control cost-center" placeholder="مركز التكلفة">
+                </td>
+                <td>
+                    <input type="text" name="items-${itemIndex}-gl_account" class="form-control gl-account" placeholder="حساب الأستاذ العام">
+                </td>
+                <td class="subtotal">0.00</td>
+                <td>
+                    <button type="button" class="btn btn-danger btn-sm remove-item"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>
+        `;
+        $itemsTable.find('tbody').append(newRow);
+        itemIndex++;
+        validateForm();
+    });
+
+    $itemsTable.on('change', '.inventory-select', function() {
+        var selectedOption = $(this).find('option:selected');
+        var price = selectedOption.data('price') || 0;
+        var name = selectedOption.text().split(' (')[0];
+        var row = $(this).closest('tr');
+        row.find('.unit-price').val(price.toFixed(2));
+        row.find('.description').val(name);
+        calculateTotals();
+    });
+
+    // Event listeners
+    $itemsTable.on('input', '.quantity, .unit-price, .discount, .vat-rate', calculateTotals);
+    $shippingCost.on('input', calculateTotals);
+    $additionalFees.on('input', calculateTotals);
+    $dateInput.on('change', validateForm);
+
+    // Initialize datepicker
+    $('.datepicker').datepicker({
+        format: 'yyyy-mm-dd',
+        autoclose: true,
+        todayHighlight: true,
+        language: 'ar'
+    });
+
+    // Initial calculation and validation
+    calculateTotals();
+    validateForm();
+});
+</script>
+{% endblock %}
